@@ -1,9 +1,5 @@
-Here you go — a GitHub-friendly `README.md` with clean headings, TOC, fenced code blocks, and minimal fluff:
-
----
-
 # Mini-RAG: General Project Pipeline (Local Ollama)
-
+Developed with AI.
 Local-first, two-file pipeline + GUI that turns your own materials into **5 grounded project ideas** with **scores, rationales, and citations**, plus **PDF/DOCX export**. Works fully offline with **Ollama** (CPU or CUDA).
 
 * Ingests **PDF / TXT / MD**
