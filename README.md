@@ -1,5 +1,5 @@
 # Mini-RAG: General Project Pipeline (Local Ollama)
-Developed with AI.
+Developed with AI. This is meant to be as-simple-as-possible RAG demonstration. 
 Local-first, two-file pipeline + GUI that turns your own materials into **5 grounded project ideas** with **scores, rationales, and citations**, plus **PDF/DOCX export**. Works fully offline with **Ollama** (CPU or CUDA).
 
 * Ingests **PDF / TXT / MD**
@@ -8,6 +8,7 @@ Local-first, two-file pipeline + GUI that turns your own materials into **5 grou
 * Exports **PDF** and **DOCX**
 * GUI shows progress + logs + timings
 
+In other words: put your files/background stuff in a folder (currently supports txt, pdf, md). Then ask the question: what kind of ideas do you want?
 ---
 
 ## Table of Contents
