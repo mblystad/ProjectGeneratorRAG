@@ -1,6 +1,6 @@
 # Mini-RAG: General Project Pipeline (Local Ollama)
 Developed with AI. This is meant to be as-simple-as-possible RAG demonstration. 
-Local-first, two-file pipeline + GUI that turns your own materials into **5 grounded project ideas** with **scores, rationales, and citations**, plus **PDF/DOCX export**. Works fully offline with **Ollama** (CPU or CUDA).
+Local-first, two-file pipeline + GUI that turns your own materials into **up to five project ideas based on your materials** with **scores, rationales, and citations**, plus **PDF/DOCX export**. Runs locally with **Ollama** after downloading dependencies and a model.
 
 * Ingests **PDF / TXT / MD**
 * Chunks → ranks → generates ideas (JSON) → judges (4-criteria) → validates grounding
@@ -30,7 +30,7 @@ In other words: put your files/background stuff in a folder (currently supports 
 ## What’s Included
 
 * `general_project_pipeline.py` — loaders, chunker, ranker, idea generator, judge, grounding validator, **PDF/DOCX exporters**.
-* `mini_rag_app.py` — **CustomTkinter** GUI with model picker, creativity/advanced options, progress bar, and export buttons.
+* `app_gui.py` — **CustomTkinter** GUI with model picker, creativity/advanced options, progress bar, and export buttons.
 
 > User settings persist in `.mini_rag_gui_settings.json` (auto-created).
 
@@ -38,21 +38,27 @@ In other words: put your files/background stuff in a folder (currently supports 
 
 ## Quickstart (GUI)
 
+Use Python 3.10 or newer with Tk and a graphical desktop. On Debian/Ubuntu, install your Python version's Tk support (typically `python3-tk`) if `python -m tkinter` does not open a window.
+
 ```bash
-# 1) Install dependencies
-pip install requests python-docx PyPDF2 pymupdf reportlab customtkinter
+git clone https://github.com/mblystad/ProjectGeneratorRAG.git
+cd ProjectGeneratorRAG
+python -m venv .venv
+```
 
-# 2) Start Ollama & pull a model
-ollama serve
-ollama pull llama3.1:8b    # or llama3:8b on older Ollama
+Activate the environment: `source .venv/bin/activate` on macOS/Linux, or `.\.venv\Scripts\Activate.ps1` in Windows PowerShell. If your Python command is `python3`, use it to create the environment.
 
-# 3) Run the app
-python mini_rag_app.py
+Install [Ollama](https://ollama.com/download). Start the Ollama desktop app or run `ollama serve` in a **separate** terminal if it is not already running. Then, in the project terminal:
+
+```bash
+python -m pip install -r requirements.txt
+ollama pull llama3.1:8b
+python app_gui.py
 ```
 
 **Use it:**
 
-1. **Browse** → pick a folder with **PDF/TXT/MD**.
+1. **Browse** → pick a folder with **PDF/TXT/MD**. Try the included `examples/materials` folder for a first run.
 2. Enter a **Theme** and one or more **Description** lines.
 3. Optionally tweak creativity/advanced sampling.
 4. **Run** → then **Export Ideas PDF/DOCX**.
@@ -67,7 +73,7 @@ from general_project_pipeline import OllamaClient, run_pipeline, export_ideas_do
 client = OllamaClient(model="llama3.1:8b")
 res = run_pipeline(
     llm=client,
-    materials_folder="./my_papers",
+    materials_folder="./examples/materials",
     program_theme="Reducing attrition in online psychology courses",
     descriptions=[
         "Low admin overhead",
@@ -86,7 +92,7 @@ export_ideas_docx(ideas, "ideas.docx", title=res["program_theme"], packs=res["pa
 ## Inputs & Processing
 
 * **Files:** `.pdf`, `.txt`, `.md`
-* **PDF extraction:** tries **PyPDF2**; falls back to **PyMuPDF (fitz)** if needed
+* **PDF extraction:** tries **pypdf**; can fall back to **PyMuPDF** if installed
 * **Chunking:** ~1800 chars with 200-char overlap
 * **Ranking:** simple token-overlap scoring (Theme + Description → top-K packs)
 * **Citations:** normalize to internal pack IDs and **auto-fill** if missing
@@ -100,14 +106,14 @@ export_ideas_docx(ideas, "ideas.docx", title=res["program_theme"], packs=res["pa
 * Context: set via `gen={"num_ctx": 4096}` (increase if your model supports it).
 * Forwarded options: `top_p`, `top_k`, `repeat_penalty`, `mirostat`, `mirostat_tau`, `mirostat_eta`.
 
-Change Ollama host/port via env:
+The default endpoint is local. To connect to a different server, set its address before starting the app or pass `base_url` to `OllamaClient`. The selected document excerpts are sent to that server:
 
 ```bash
 # mac/linux
-export OLLAMA_HOST=127.0.0.1:11434
+export OLLAMA_HOST=127.0.0.1:11435
 
 # PowerShell
-$env:OLLAMA_HOST = "127.0.0.1:11434"
+$env:OLLAMA_HOST = "127.0.0.1:11435"
 ```
 
 ---
@@ -141,13 +147,12 @@ The app logs **timings per stage** so you can spot bottlenecks.
 
 **Model tag not found**
 
-* Use `ollama pull llama3:8b` on older servers, or update Ollama.
-* Sanity check with `ollama pull tinyllama`.
+* Run `ollama list` and enter an installed tag in the GUI. For a smaller model, try `ollama pull llama3.2:3b` and select that tag.
 
 **PDF text extraction empty**
 
-* Some PDFs are image-only or oddly encoded. We try PyPDF2 first, then PyMuPDF.
-* If both fail, OCR the PDF to text first and rerun.
+* Some PDFs are image-only or oddly encoded. For PDFs that contain text but fail in pypdf, optionally install the fallback with `python -m pip install pymupdf`.
+* OCR scanned PDFs to text first and rerun.
 
 **Slow generation**
 
@@ -161,26 +166,22 @@ The app logs **timings per stage** so you can spot bottlenecks.
 ```
 .
 ├── general_project_pipeline.py     # pipeline + exporters
-├── mini_rag_app.py                 # GUI (CustomTkinter)
-├── .mini_rag_gui_settings.json     # auto-created (optional)
-└── requirements.txt                # optional pinning
+├── app_gui.py                 # GUI (CustomTkinter)
+├── examples/materials/             # synthetic first-run input
+├── requirements.txt                # runtime Python dependencies
+└── tests/test_smoke.py             # model-free smoke tests
 ```
 
 ---
 
 ## Requirements
 
-```text
-requests
-python-docx
-PyPDF2
-pymupdf
-reportlab
-customtkinter
-```
+Install the Python packages from `requirements.txt`. Ollama and its model are separate installs.
+
+Run the smoke tests from the project directory with `python -m unittest discover -s tests -v`. They exercise document loading, the generation and judging pipeline with simulated Ollama responses, and both exports. They do not require a model or test model output quality.
 
 ---
 
 ## License
 
-None. Use at your own risk. Contributions welcome.
+No license is currently specified.

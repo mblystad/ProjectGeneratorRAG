@@ -1,4 +1,4 @@
-# mini_rag_app.py
+# app_gui.py
 import os, json, threading
 import tkinter.filedialog as fd
 import tkinter.messagebox as mb
@@ -211,11 +211,16 @@ class App(ctk.CTk):
         if getattr(self,"var_miro",ctk.BooleanVar(value=False)).get():
             gen.update({"mirostat":2,"mirostat_tau":5.0,"mirostat_eta":0.1})
 
-        client = OllamaClient(self.var_model.get().strip())
+        model = self.var_model.get().strip()
+        if not model:
+            mb.showwarning("Missing model", "Enter the name of a model installed in Ollama.")
+            return
+        client = OllamaClient(model)
+        blue_sky = bool(self.var_blue.get())
 
         self._set_running(True)
         self._set_progress("Starting…", 0)
-        self._log(f"Creativity (temperature): {gen['temperature']:.2f} | Blue-sky: {self.var_blue.get()}")
+        self._log(f"Creativity (temperature): {gen['temperature']:.2f} | Blue-sky: {blue_sky}")
 
         def _work():
             try:
@@ -231,7 +236,7 @@ class App(ctk.CTk):
                     template_text=None,
                     progress_cb=progress_cb,
                     gen=gen,
-                    blue_sky=bool(self.var_blue.get()),
+                    blue_sky=blue_sky,
                 )
                 ideas = (self.results or {}).get("ideas") or []
                 self._log(f"Got {len(ideas)} ideas (ranked).")
@@ -240,7 +245,7 @@ class App(ctk.CTk):
                     self._log(f"Winner: #{best.get('rank','?')} “{best.get('title','')}” — avg {j.get('avg','-')}")
                 self.after(0, lambda: self._set_progress("Done", 100))
             except Exception as e:
-                self.after(0, lambda: mb.showerror("Pipeline error", str(e)))
+                self.after(0, mb.showerror, "Pipeline error", str(e))
                 self._log(f"Error: {e}")
             finally:
                 self.after(0, lambda: self._set_running(False))

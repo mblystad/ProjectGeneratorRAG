@@ -1,8 +1,5 @@
 python-docx
 requests
 pypdf
-Pillow
-pytesseract
-beautifulsoup4
 reportlab
 customtkinter

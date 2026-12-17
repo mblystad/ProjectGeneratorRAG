@@ -18,8 +18,13 @@ from docx.oxml.ns import qn
 # ======================================================
 
 class OllamaClient:
-    def __init__(self, model="llama3.1:8b", base_url="http://localhost:11434"):
+    def __init__(self, model="llama3.1:8b", base_url=None):
         self.model = model
+        if base_url is None:
+            base_url = os.environ.get("OLLAMA_HOST", "").strip() or "http://localhost:11434"
+        base_url = base_url.strip()
+        if "://" not in base_url:
+            base_url = f"http://{base_url}"
         self.base_url = base_url.rstrip("/")
 
     def generate(
@@ -112,16 +117,16 @@ def is_actionable(idea: Dict[str, Any]) -> bool:
     return len([a for a in idea.get("actions", []) if len(a) > 3]) >= 2
 
 # ======================================================
-# ========  PDF TEXT EXTRACTION (PyPDF2 -> fitz)  ======
+# ========  PDF TEXT EXTRACTION (pypdf -> PyMuPDF)  ======
 # ======================================================
 
 def _read_pdf_text(path: Path) -> str:
-    # 1) Try PyPDF2
+    # 1) Try pypdf
     try:
-        import PyPDF2
+        from pypdf import PdfReader
         txt = []
         with open(path, "rb") as f:
-            reader = PyPDF2.PdfReader(f)
+            reader = PdfReader(f)
             for page in reader.pages:
                 try:
                     t = page.extract_text() or ""
@@ -136,12 +141,9 @@ def _read_pdf_text(path: Path) -> str:
     # 2) Fallback to PyMuPDF (fitz)
     try:
         import fitz  # PyMuPDF
-        doc = fitz.open(str(path))
-        parts = []
-        for page in doc:
-            t = page.get_text() or ""
-            if t: parts.append(t)
-        return "\n".join(parts)
+        with fitz.open(str(path)) as doc:
+            parts = [page.get_text() for page in doc]
+        return "\n".join(t for t in parts if t)
     except Exception:
         return ""
 
@@ -483,6 +485,11 @@ def run_pipeline(
     t0 = time.perf_counter()
     if progress_cb: progress_cb("Loading documents…", 5)
     docs = load_documents(materials_folder)
+    if not docs:
+        raise ValueError(
+            "No readable .txt, .md, or .pdf sources found. "
+            "Choose a folder with text files or text-based PDFs; scanned PDFs need OCR first."
+        )
     t1 = time.perf_counter()
     total_chars = sum(len(d.text) for d in docs)
     if progress_cb:
