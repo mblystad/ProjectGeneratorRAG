@@ -1,14 +1,8 @@
 # Mini-RAG: General Project Pipeline (Local Ollama)
-Developed with AI. This is meant to be as-simple-as-possible RAG demonstration. 
-Local-first, two-file pipeline + GUI that turns your own materials into **up to five project ideas based on your materials** with **scores, rationales, and citations**, plus **PDF/DOCX export**. Runs locally with **Ollama** after downloading dependencies and a model.
+A local, Ollama-backed prototype that turns PDF, text, or Markdown references into **one testable behavioral pilot brief**. It proposes a target behavior, intervention, comparison, metric, and success criterion. Source quotations are checked against the selected materials and kept separate from hypotheses. It exports the same brief to PDF and Word.
 
-* Ingests **PDF / TXT / MD**
-* Chunks → ranks → generates ideas (JSON) → judges (4-criteria) → validates grounding
-* Auto-fixes/normalizes citations to source packs
-* Exports **PDF** and **DOCX**
-* GUI shows progress + logs + timings
+Developed with AI. This is a planning aid, not a substitute for assessing the quality of evidence or designing a valid experiment.
 
-In other words: put your files/background stuff in a folder (currently supports txt, pdf, md). Then ask the question: what kind of ideas do you want?
 ---
 
 ## Table of Contents
@@ -29,7 +23,7 @@ In other words: put your files/background stuff in a folder (currently supports 
 
 ## What’s Included
 
-* `general_project_pipeline.py` — loaders, chunker, ranker, idea generator, judge, grounding validator, **PDF/DOCX exporters**.
+* `general_project_pipeline.py` — loaders, chunker, ranker, pilot generator, quote verification, optional idea ranking, **PDF/DOCX exporters**.
 * `app_gui.py` — **CustomTkinter** GUI with model picker, creativity/advanced options, progress bar, and export buttons.
 
 > User settings persist in `.mini_rag_gui_settings.json` (auto-created).
@@ -61,14 +55,14 @@ python app_gui.py
 1. **Browse** → pick a folder with **PDF/TXT/MD**. Try the included `examples/materials` folder for a first run.
 2. Enter a **Theme** and one or more **Description** lines.
 3. Optionally tweak creativity/advanced sampling.
-4. **Run** → then **Export Ideas PDF/DOCX**.
+4. **Draft Pilot** → read the design preview, then choose **Pilot PDF** or **Pilot DOCX**.
 
 ---
 
 ## Quickstart (Programmatic)
 
 ```python
-from general_project_pipeline import OllamaClient, run_pipeline, export_ideas_docx
+from general_project_pipeline import OllamaClient, run_pipeline, export_pilot_docx
 
 client = OllamaClient(model="llama3.1:8b")
 res = run_pipeline(
@@ -78,16 +72,17 @@ res = run_pipeline(
     descriptions=[
         "Low admin overhead",
         "Measurable within one semester",
-        "Ground ideas in provided PDFs",
+        "Measure the share of students who submit their first quiz on time.",
     ],
     gen={"temperature": 0.3, "top_p": 0.95, "top_k": 40, "repeat_penalty": 1.1},
 )
 
-ideas = res["ideas"]
-export_ideas_docx(ideas, "ideas.docx", title=res["program_theme"], packs=res["packs"])
+export_pilot_docx(res["pilot"], "pilot.docx", title=res["program_theme"])
 ```
 
 ---
+
+Existing integrations can use `run_pipeline(..., mode="ideas")` and the original idea export functions. That mode also no longer auto-fills citations.
 
 ## Inputs & Processing
 
@@ -95,8 +90,9 @@ export_ideas_docx(ideas, "ideas.docx", title=res["program_theme"], packs=res["pa
 * **PDF extraction:** tries **pypdf**; can fall back to **PyMuPDF** if installed
 * **Chunking:** ~1800 chars with 200-char overlap
 * **Ranking:** simple token-overlap scoring (Theme + Description → top-K packs)
-* **Citations:** normalize to internal pack IDs and **auto-fill** if missing
-* **Validation:** flags summary sentences with low lexical support in selected packs
+* **Source evidence:** a citation is only shown when its exact pack ID was supplied to the model and the verbatim quote occurs in that pack's supplied excerpt. The check normalizes whitespace from source extraction. The report includes surrounding source wording when a quote uses only part of a sentence.
+* **Hypotheses:** model interpretations, proposed effects, and claims with missing or invalid quotes are not evidence. A matching quote shows the words exist in the source, not whether the source is trustworthy or proves an effect. Missing evidence is shown explicitly; no sources are inferred or auto-filled.
+* **Pilot brief:** the app requires five nonempty design fields and a numeric success threshold; review whether the proposed comparison, measurement and threshold are appropriate before running a real pilot.
 
 ---
 
@@ -120,8 +116,7 @@ $env:OLLAMA_HOST = "127.0.0.1:11435"
 
 ## Exports
 
-* **PDF** (ReportLab): title page, score table, per-idea sections (scores, rationales, actions, meta, summary), sources, appendix.
-* **DOCX** (python-docx): same content in Word format.
+The PDF (ReportLab) and DOCX (python-docx) both include the proposed design, verifiable source quotations, and a separate hypotheses section.
 
 ---
 
@@ -157,7 +152,7 @@ The app logs **timings per stage** so you can spot bottlenecks.
 **Slow generation**
 
 * Try a smaller model or enable CUDA.
-* Reduce `max_packs` or increase chunk size to lower pack count.
+* Start with the most relevant source documents.
 
 ---
 
@@ -178,7 +173,7 @@ The app logs **timings per stage** so you can spot bottlenecks.
 
 Install the Python packages from `requirements.txt`. Ollama and its model are separate installs.
 
-Run the smoke tests from the project directory with `python -m unittest discover -s tests -v`. They exercise document loading, the generation and judging pipeline with simulated Ollama responses, and both exports. They do not require a model or test model output quality.
+Run the smoke tests from the project directory with `python -m unittest discover -s tests -v`. They exercise document loading, the pilot and optional idea workflows with simulated Ollama responses, and both export formats. They do not require a model or test model output quality.
 
 ---
 
