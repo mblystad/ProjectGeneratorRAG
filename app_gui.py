@@ -7,11 +7,12 @@ import customtkinter as ctk
 from general_project_pipeline import (
     OllamaClient,
     run_pipeline,
-    export_ideas_docx,
-    export_ideas_pdf,
+    PILOT_FIELDS,
+    export_pilot_docx,
+    export_pilot_pdf,
 )
 
-APP_TITLE = "Mini-RAG — Local Planner"
+APP_TITLE = "Mini-RAG — Behavioral Pilot"
 SETTINGS_FILE = os.path.join(os.path.dirname(__file__), ".mini_rag_gui_settings.json")
 
 class App(ctk.CTk):
@@ -67,13 +68,13 @@ class App(ctk.CTk):
         self.model_menu.grid(row=0, column=1, padx=(0,8))
         self.ent_model = ctk.CTkEntry(rowm, textvariable=self.var_model, width=220)
         self.ent_model.grid(row=0, column=2, padx=(0,8), sticky="ew")
-        self.btn_run = ctk.CTkButton(rowm, text="Run", command=self._run_clicked)
+        self.btn_run = ctk.CTkButton(rowm, text="Draft Pilot", command=self._run_clicked)
         self.btn_run.grid(row=0, column=4, padx=(0,8))
 
         # Export buttons (PDF + DOCX)
-        self.btn_export = ctk.CTkButton(rowm, text="Export Ideas PDF", command=self._export_pdf_clicked)
+        self.btn_export = ctk.CTkButton(rowm, text="Pilot PDF", command=self._export_pdf_clicked)
         self.btn_export.grid(row=0, column=5, padx=(0,8))
-        self.btn_export_docx = ctk.CTkButton(rowm, text="Export Ideas DOCX", command=self._export_docx_clicked)
+        self.btn_export_docx = ctk.CTkButton(rowm, text="Pilot DOCX", command=self._export_docx_clicked)
         self.btn_export_docx.grid(row=0, column=6)
 
         # 5) Creativity & flags
@@ -218,6 +219,7 @@ class App(ctk.CTk):
         client = OllamaClient(model)
         blue_sky = bool(self.var_blue.get())
 
+        self.results = None
         self._set_running(True)
         self._set_progress("Starting…", 0)
         self._log(f"Creativity (temperature): {gen['temperature']:.2f} | Blue-sky: {blue_sky}")
@@ -238,11 +240,12 @@ class App(ctk.CTk):
                     gen=gen,
                     blue_sky=blue_sky,
                 )
-                ideas = (self.results or {}).get("ideas") or []
-                self._log(f"Got {len(ideas)} ideas (ranked).")
-                if ideas:
-                    best = ideas[0]; j = best.get("judge", {}) or {}
-                    self._log(f"Winner: #{best.get('rank','?')} “{best.get('title','')}” — avg {j.get('avg','-')}")
+                pilot = self.results["pilot"]
+                self._log(f"Pilot: {pilot['title']}")
+                for key, label in PILOT_FIELDS.items():
+                    self._log(f"{label}: {pilot[key]}")
+                self._log(f"Verified quotations: {len(pilot['evidence'])}. "
+                          f"Hypotheses/unverified claims: {len(pilot['hypotheses'])}.")
                 self.after(0, lambda: self._set_progress("Done", 100))
             except Exception as e:
                 self.after(0, mb.showerror, "Pipeline error", str(e))
@@ -253,38 +256,27 @@ class App(ctk.CTk):
         threading.Thread(target=_work, daemon=True).start()
 
     def _export_pdf_clicked(self):
-        if not self.results:
-            mb.showinfo("Nothing to export", "Run the pipeline first.")
-            return
-        ideas = self.results.get("ideas", []) or []
-        if not ideas:
-            mb.showinfo("No ideas", "No ideas available in results.")
-            return
-        out = fd.asksaveasfilename(defaultextension=".pdf", filetypes=[("PDF", "*.pdf")], title="Save Ideas PDF")
-        if not out: return
-        try:
-            packs = self.results.get("packs") or []
-            export_ideas_pdf(ideas, out, self.results.get("program_theme", "Grounded Ideas"), packs=packs)
-            mb.showinfo("Saved", f"Exported: {out}")
-        except Exception as e:
-            mb.showerror("Export error", str(e))
+        self._export_pilot(".pdf", "PDF", export_pilot_pdf)
 
     def _export_docx_clicked(self):
-        if not self.results:
-            mb.showinfo("Nothing to export", "Run the pipeline first.")
+        self._export_pilot(".docx", "Word Document", export_pilot_docx)
+
+    def _export_pilot(self, extension, filetype, exporter):
+        pilot = (self.results or {}).get("pilot")
+        if not pilot:
+            mb.showinfo("Nothing to export", "Draft a pilot brief first.")
             return
-        ideas = self.results.get("ideas", []) or []
-        if not ideas:
-            mb.showinfo("No ideas", "No ideas available in results.")
+        out = fd.asksaveasfilename(
+            defaultextension=extension, filetypes=[(filetype, "*" + extension)],
+            title="Save Pilot Brief",
+        )
+        if not out:
             return
-        out = fd.asksaveasfilename(defaultextension=".docx", filetypes=[("Word Document", "*.docx")], title="Save Ideas DOCX")
-        if not out: return
         try:
-            packs = self.results.get("packs") or []
-            export_ideas_docx(ideas, out, self.results.get("program_theme", "Grounded Ideas"), packs=packs)
+            exporter(pilot, out, self.results["program_theme"])
             mb.showinfo("Saved", f"Exported: {out}")
-        except Exception as e:
-            mb.showerror("Export error", str(e))
+        except Exception as exc:
+            mb.showerror("Export error", str(exc))
 
     # ---------- helpers ----------
     def _set_running(self, running: bool):

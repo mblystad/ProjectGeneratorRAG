@@ -38,7 +38,10 @@ class SmokeTests(unittest.TestCase):
                 "title": "Compare reminder schedules",
                 "summary": "Student reminders increase timely submission.",
                 "actions": ["Send a reminder", "Count timely submissions"],
-                "packs_cited": ["source.pdf#unit=1::1"],
+                "evidence": [{
+                    "pack_id": "source.pdf#unit=1::1",
+                    "quote": "Student reminders increase timely submission.",
+                }],
             }
             judgement = {
                 key: {"score": score, "rationale": "Fixture"}
@@ -57,14 +60,14 @@ class SmokeTests(unittest.TestCase):
                     response({"ideas": [idea]}), response(judgement)
                 ]) as post,
             ):
-                result = run_pipeline(materials_folder=str(materials), program_theme="Student reminders")
+                result = run_pipeline(materials_folder=str(materials), program_theme="Student reminders", mode="ideas")
 
             self.assertEqual([call.args[0] for call in post.call_args_list],
                              ["http://127.0.0.1:11435/api/generate"] * 2)
             self.assertIn(idea["summary"].rstrip("."), post.call_args_list[0].kwargs["json"]["prompt"])
             self.assertEqual({p["source_id"] for p in result["packs"]},
                              {"source.pdf#unit=1", "notes.txt#unit=1", "notes.md#unit=1"})
-            self.assertEqual(result["ideas"][0]["packs_cited_ids"], idea["packs_cited"])
+            self.assertEqual(result["ideas"][0]["packs_cited_ids"], ["source.pdf#unit=1::1"])
             self.assertEqual(result["ideas"][0]["judge"]["avg"], 3.5)
             pdf_file, docx_file = root / "ideas.pdf", root / "ideas.docx"
             export_ideas_pdf(result["ideas"], str(pdf_file), result["theme"], packs=result["packs"])
